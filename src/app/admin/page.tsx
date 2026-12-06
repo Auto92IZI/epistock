@@ -33,8 +33,22 @@ function chiffresTelephone(tel: string) {
   return t
 }
 
+function euros(n: number) {
+  return `${Number(n).toFixed(2).replace(".", ",")} €`
+}
+
 function messageClient(commande: Commande) {
-  return `Bonjour ${commande.client_nom},\n\nVotre commande Alma Lusa est prête. Vous pouvez venir la récupérer.\n\nMerci et à bientôt !`
+  const lignes = commande.lignes
+    .map((l) => {
+      const [nom, format] = l.libelle.split(" — ")
+      const produit = format ? `${nom} (${format})` : nom
+      return `- ${l.quantite} x ${produit} : ${euros(l.quantite * l.prix_unitaire)}`
+    })
+    .join("\n")
+
+  const liste = lignes ? `\n\nVotre commande :\n${lignes}\n\nTotal : ${euros(commande.total)}` : ""
+
+  return `Bonjour ${commande.client_nom},\n\nVotre commande Alma Lusa est prête. Vous pouvez venir la récupérer.${liste}\n\nMerci et à bientôt !`
 }
 
 function ouvrirLien(url: string, nouvelOnglet: boolean) {
