@@ -8,13 +8,23 @@ export default function IntroVideo() {
   const [etat, setEtat] = useState<"actif" | "fondu" | "fini">("actif")
   const video = useRef<HTMLVideoElement | null>(null)
   const termine = useRef(false)
+  const notifie = useRef(false)
+
+  const notifierFin = useCallback(() => {
+    if (notifie.current) return
+    notifie.current = true
+    window.dispatchEvent(new Event("intro-terminee"))
+  }, [])
 
   const terminer = useCallback(() => {
     if (termine.current) return
     termine.current = true
     setEtat("fondu")
-    window.setTimeout(() => setEtat("fini"), FONDU)
-  }, [])
+    window.setTimeout(() => {
+      setEtat("fini")
+      notifierFin()
+    }, FONDU)
+  }, [notifierFin])
 
   useEffect(() => {
     try {
@@ -29,6 +39,7 @@ export default function IntroVideo() {
     if (reduit || econome || !v) {
       termine.current = true
       setEtat("fini")
+      notifierFin()
       return
     }
 
@@ -55,7 +66,7 @@ export default function IntroVideo() {
       v.removeEventListener("playing", demarree)
       window.removeEventListener("keydown", touche)
     }
-  }, [terminer])
+  }, [terminer, notifierFin])
 
   const fini = etat === "fini"
 

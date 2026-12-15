@@ -3,20 +3,47 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 
+const CLE_FERMETURE = "promo-fetes-fermee-at"
+const DUREE_MASQUAGE_MS = 10 * 1000 // 30 minutes
+
 export default function PromoFetesPopup() {
   const [ouvert, setOuvert] = useState(false)
 
   useEffect(() => {
-    const dejaFerme = localStorage.getItem("promo-fetes-fermee")
-    if (!dejaFerme) {
-      const timer = setTimeout(() => setOuvert(true), 600)
-      return () => clearTimeout(timer)
+    const derniereFermeture = Number(localStorage.getItem(CLE_FERMETURE) || "0")
+    const encoreMasque = derniereFermeture > 0 && Date.now() - derniereFermeture < DUREE_MASQUAGE_MS
+
+    if (encoreMasque) return
+
+    let timer: ReturnType<typeof setTimeout> | null = null
+
+    const declencher = () => {
+      if (timer) return
+      timer = setTimeout(() => setOuvert(true), 300)
+    }
+
+    if (!document.querySelector(".intro-overlay")) {
+      declencher()
+      return () => {
+        if (timer) clearTimeout(timer)
+      }
+    }
+
+    const onTerminee = () => {
+      declencher()
+    }
+
+    window.addEventListener("intro-terminee", onTerminee, { once: true })
+
+    return () => {
+      window.removeEventListener("intro-terminee", onTerminee)
+      if (timer) clearTimeout(timer)
     }
   }, [])
 
   const fermerPopup = () => {
     setOuvert(false)
-    localStorage.setItem("promo-fetes-fermee", "true")
+    localStorage.setItem(CLE_FERMETURE, String(Date.now()))
   }
 
   if (!ouvert) return null
