@@ -4,6 +4,7 @@ import Link from "next/link"
 import { supabase } from "@/lib/supabase"
 import { ajouter } from "@/lib/panier"
 import { prixAuLitreOuKilo } from "@/lib/prixUnitaire"
+import { appliquerRemise, aUneRemise, formatEur } from "@/lib/promo"
 
 type P = {
   id: number
@@ -17,7 +18,6 @@ type P = {
 
 type Groupe = { motCle: string; titre: string }
 
-const eur = (n: number) => `${Number(n).toFixed(2).replace(".", ",")} €`
 const normaliser = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
 
 export default function BoutiqueUnivers({
@@ -83,7 +83,10 @@ export default function BoutiqueUnivers({
     const visibles = autresFormats.length > 0 && !deplie ? enAvant : f
 
     const q = qte[g] || 1
-    const unitaire = prixAuLitreOuKilo(sel.format, Number(sel.prix))
+    const prixInitial = Number(sel.prix)
+    const prixFinal = appliquerRemise(prixInitial)
+    const enPromo = aUneRemise()
+    const unitaire = prixAuLitreOuKilo(sel.format, prixFinal)
     const photo = sel.image_url || f.find((p) => p.image_url)?.image_url || null
 
     return (
@@ -142,10 +145,24 @@ export default function BoutiqueUnivers({
             <p className="mt-3 text-xs font-medium" style={{ color: couleur }}>★ Notre sélection</p>
           )}
 
-          <p className="mt-3 text-2xl font-semibold" style={{ color: couleur }}>{eur(sel.prix)}</p>
+          <div className="mt-3 flex flex-wrap items-baseline gap-2.5">
+            <span className="text-2xl font-semibold" style={{ color: couleur }}>
+              {formatEur(prixFinal)}
+            </span>
+            {enPromo && (
+              <>
+                <span className="text-base text-[#8c8a80] line-through">
+                  {formatEur(prixInitial)}
+                </span>
+                <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-700">
+                  -10 %
+                </span>
+              </>
+            )}
+          </div>
 
           {(unitaire || sel.lien_comparaison) && (
-            <p className="text-xs text-[#6b6a62]">
+            <p className="mt-1 text-xs text-[#6b6a62]">
               {unitaire}
               {unitaire && sel.lien_comparaison && " · "}
               {sel.lien_comparaison && (
@@ -176,7 +193,7 @@ export default function BoutiqueUnivers({
             </div>
             <button
               onClick={() => {
-                ajouter({ id: sel.id, nom: g, format: sel.format, prix: Number(sel.prix), quantite: q })
+                ajouter({ id: sel.id, nom: g, format: sel.format, prix: prixFinal, quantite: q })
                 setOk(g)
                 setTimeout(() => setOk(""), 1800)
               }}

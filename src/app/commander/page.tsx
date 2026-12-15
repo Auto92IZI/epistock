@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { Ligne, lirePanier, ecrirePanier } from "@/lib/panier"
+import { TAUX_REMISE, formatEur } from "@/lib/promo"
 
 export default function Commande() {
   const [p, setP] = useState<Ligne[]>([])
@@ -14,7 +15,11 @@ export default function Commande() {
   useEffect(() => { setP(lirePanier()) }, [])
 
   const maj = (l: Ligne[]) => { setP(l); ecrirePanier(l) }
-  const total = p.reduce((t, l) => t + l.prix * l.quantite, 0)
+
+  // l.prix correspond au prix remisé enregistré au moment de l'ajout
+  const totalRemise = p.reduce((t, l) => t + l.prix * l.quantite, 0)
+  const totalNormal = TAUX_REMISE > 0 ? totalRemise / (1 - TAUX_REMISE) : totalRemise
+  const economie = Math.max(0, totalNormal - totalRemise)
 
   async function valider() {
     setErr("")
@@ -25,8 +30,10 @@ export default function Commande() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          clientNom: nom.trim(), clientTelephone: tel.trim(),
-          dateRetrait: new Date().toISOString().split("T")[0], total,
+          clientNom: nom.trim(),
+          clientTelephone: tel.trim(),
+          dateRetrait: new Date().toISOString().split("T")[0],
+          total: Number(totalRemise.toFixed(2)),
           lignes: p.map((l) => ({ produit_id: l.id, quantite: l.quantite, prix_unitaire: l.prix })),
         }),
       })
@@ -56,20 +63,56 @@ export default function Commande() {
       ) : (
         <>
           <div className="mt-6 divide-y rounded-2xl border bg-white">
-            {p.map((l) => (
-              <div key={l.id} className="flex items-center gap-3 p-4">
-                <div className="flex-1">
-                  <p className="font-medium">{l.nom}</p>
-                  <p className="text-sm text-[#6b6a62]">{l.format} · {l.prix.toFixed(2)} €</p>
+            {p.map((l) => {
+              const prixInitLigne = TAUX_REMISE > 0 ? l.prix / (1 - TAUX_REMISE) : l.prix
+              return (
+                <div key={l.id} className="flex items-center gap-3 p-4">
+                  <div className="flex-1">
+                    <p className="font-medium">{l.nom}</p>
+                    <p className="text-sm text-[#6b6a62]">
+                      {l.format} ·{" "}
+                      <span className="font-medium text-[#2B2A26]">{formatEur(l.prix)}</span>
+                      {TAUX_REMISE > 0 && (
+                        <span className="ml-1.5 text-xs text-[#8c8a80] line-through">
+                          {formatEur(prixInitLigne)}
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                  <input
+                    type="number"
+                    min={1}
+                    value={l.quantite}
+                    className="w-16 rounded border p-1 text-center"
+                    onChange={(e) => maj(p.map((x) => x.id === l.id ? { ...x, quantite: Math.max(1, parseInt(e.target.value) || 1) } : x))}
+                  />
+                  <div className="w-24 text-right">
+                    <p className="font-semibold">{formatEur(l.prix * l.quantite)}</p>
+                    {TAUX_REMISE > 0 && (
+                      <p className="text-xs text-[#8c8a80] line-through">
+                        {formatEur(prixInitLigne * l.quantite)}
+                      </p>
+                    )}
+                  </div>
+                  <button onClick={() => maj(p.filter((x) => x.id !== l.id))} className="text-sm text-red-600">✕</button>
                 </div>
-                <input type="number" min={1} value={l.quantite} className="w-16 rounded border p-1 text-center"
-                  onChange={(e) => maj(p.map((x) => x.id === l.id ? { ...x, quantite: Math.max(1, parseInt(e.target.value) || 1) } : x))} />
-                <p className="w-20 text-right font-semibold">{(l.prix * l.quantite).toFixed(2)} €</p>
-                <button onClick={() => maj(p.filter((x) => x.id !== l.id))} className="text-sm text-red-600">✕</button>
-              </div>
-            ))}
+              )
+            })}
           </div>
-          <p className="mt-4 text-right text-xl font-semibold">Total : {total.toFixed(2)} €</p>
+
+          <div className="mt-4 space-y-1 rounded-2xl border bg-white p-4 text-right">
+            {TAUX_REMISE > 0 && (
+              <>
+                <p className="text-sm text-[#6b6a62]">
+                  Sous-total normal : <span className="line-through">{formatEur(totalNormal)}</span>
+                </p>
+                <p className="text-sm font-medium text-emerald-700">
+                  Remise fêtes (-10 %) : −{formatEur(economie)}
+                </p>
+              </>
+            )}
+            <p className="text-xl font-semibold">Total : {formatEur(totalRemise)}</p>
+          </div>
 
           <div className="mt-8 space-y-3">
             <input value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Nom et prénom" className="w-full rounded-lg border bg-white px-4 py-3" />
