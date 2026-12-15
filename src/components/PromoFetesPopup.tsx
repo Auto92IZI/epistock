@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 
 const CLE_FERMETURE = "promo-fetes-fermee-at"
-const DUREE_MASQUAGE_MS = 10 * 1000 // 30 minutes
+const DUREE_MASQUAGE_MS = 30 * 60 * 1000 // 30 minutes
 
 export default function PromoFetesPopup() {
   const [ouvert, setOuvert] = useState(false)
