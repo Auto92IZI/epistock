@@ -16,15 +16,13 @@ export default function IntroVideo() {
     window.dispatchEvent(new Event("intro-terminee"))
   }, [])
 
-  const terminer = useCallback(() => {
+    const terminer = useCallback(() => {
     if (termine.current) return
     termine.current = true
+    window.dispatchEvent(new Event("intro-finie"))
     setEtat("fondu")
-    window.setTimeout(() => {
-      setEtat("fini")
-      notifierFin()
-    }, FONDU)
-  }, [notifierFin])
+    window.setTimeout(() => setEtat("fini"), FONDU)
+  }, [])
 
   useEffect(() => {
     try {
@@ -38,6 +36,7 @@ export default function IntroVideo() {
     // Pas d'animation pour les personnes qui l'ont désactivée ou qui économisent leurs données
     if (reduit || econome || !v) {
       termine.current = true
+      window.dispatchEvent(new Event("intro-finie"))
       setEtat("fini")
       notifierFin()
       return

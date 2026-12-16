@@ -15,30 +15,17 @@ export default function PromoFetesPopup() {
       return
     }
 
-    let timer: ReturnType<typeof setTimeout> | null = null
-    let observer: MutationObserver | null = null
+    const ouvrir = () => setOuvert(true)
 
-    const ouvrirAvecDelai = () => {
-      if (timer) return
-      timer = setTimeout(() => setOuvert(true), 400)
-    }
-
+    // Si l'intro n'est pas affichée (cookie déjà présent au chargement), on ouvre tout de suite
     if (!document.querySelector(".intro-overlay")) {
-      ouvrirAvecDelai()
-    } else {
-      observer = new MutationObserver(() => {
-        if (!document.querySelector(".intro-overlay")) {
-          observer?.disconnect()
-          ouvrirAvecDelai()
-        }
-      })
-      observer.observe(document.body, { childList: true, subtree: true })
+      ouvrir()
+      return
     }
 
-    return () => {
-      observer?.disconnect()
-      if (timer) clearTimeout(timer)
-    }
+    // Sinon, on attend que l'intro se termine
+    window.addEventListener("intro-finie", ouvrir, { once: true })
+    return () => window.removeEventListener("intro-finie", ouvrir)
   }, [])
 
   const fermerPopup = () => {
