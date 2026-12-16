@@ -4,39 +4,39 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 
 const CLE_FERMETURE = "promo-fetes-fermee-at"
-const DUREE_MASQUAGE_MS = 30 * 60 * 1000 // 30 minutes
+const DUREE_MASQUAGE_MS = 30 * 60 * 1000
 
 export default function PromoFetesPopup() {
   const [ouvert, setOuvert] = useState(false)
 
   useEffect(() => {
     const derniereFermeture = Number(localStorage.getItem(CLE_FERMETURE) || "0")
-    const encoreMasque = derniereFermeture > 0 && Date.now() - derniereFermeture < DUREE_MASQUAGE_MS
-
-    if (encoreMasque) return
+    if (derniereFermeture > 0 && Date.now() - derniereFermeture < DUREE_MASQUAGE_MS) {
+      return
+    }
 
     let timer: ReturnType<typeof setTimeout> | null = null
+    let observer: MutationObserver | null = null
 
-    const declencher = () => {
+    const ouvrirAvecDelai = () => {
       if (timer) return
-      timer = setTimeout(() => setOuvert(true), 300)
+      timer = setTimeout(() => setOuvert(true), 400)
     }
 
     if (!document.querySelector(".intro-overlay")) {
-      declencher()
-      return () => {
-        if (timer) clearTimeout(timer)
-      }
+      ouvrirAvecDelai()
+    } else {
+      observer = new MutationObserver(() => {
+        if (!document.querySelector(".intro-overlay")) {
+          observer?.disconnect()
+          ouvrirAvecDelai()
+        }
+      })
+      observer.observe(document.body, { childList: true, subtree: true })
     }
-
-    const onTerminee = () => {
-      declencher()
-    }
-
-    window.addEventListener("intro-terminee", onTerminee, { once: true })
 
     return () => {
-      window.removeEventListener("intro-terminee", onTerminee)
+      observer?.disconnect()
       if (timer) clearTimeout(timer)
     }
   }, [])
