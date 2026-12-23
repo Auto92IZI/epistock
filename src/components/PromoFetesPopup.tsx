@@ -15,17 +15,28 @@ export default function PromoFetesPopup() {
       return
     }
 
-    const ouvrir = () => setOuvert(true)
+    const introPresente = () => document.querySelector(".intro-overlay") !== null
 
-    // Si l'intro n'est pas affichée (cookie déjà présent au chargement), on ouvre tout de suite
-    if (!document.querySelector(".intro-overlay")) {
-      ouvrir()
+    // Pas d'intro à l'écran : on ouvre tout de suite
+    if (!introPresente()) {
+      setOuvert(true)
       return
     }
 
-    // Sinon, on attend que l'intro se termine
-    window.addEventListener("intro-finie", ouvrir, { once: true })
-    return () => window.removeEventListener("intro-finie", ouvrir)
+    // Intro en cours : on surveille sa disparition (aucun événement à attendre, donc rien à rater)
+    let minuteur: number | undefined
+    const observateur = new MutationObserver(() => {
+      if (!introPresente()) {
+        observateur.disconnect()
+        minuteur = window.setTimeout(() => setOuvert(true), 400)
+      }
+    })
+    observateur.observe(document.body, { childList: true, subtree: true })
+
+    return () => {
+      observateur.disconnect()
+      if (minuteur) window.clearTimeout(minuteur)
+    }
   }, [])
 
   const fermerPopup = () => {
@@ -55,7 +66,7 @@ export default function PromoFetesPopup() {
           ×
         </button>
 
-        <Link href="#univers" onClick={fermerPopup} className="block">
+        <Link href="/#univers" onClick={fermerPopup} className="block">
           <img
             src="/images/promo-fetes.png"
             alt="Alma Lusa vous souhaite de bonnes fêtes de fin d'année - Tous les produits du site sont à -10%"
@@ -65,7 +76,7 @@ export default function PromoFetesPopup() {
 
         <div className="bg-[#2B2A26] p-4 text-center">
           <Link
-            href="#univers"
+            href="/#univers"
             onClick={fermerPopup}
             className="inline-block w-full rounded-full bg-[#F2D98A] px-6 py-2.5 text-sm font-semibold text-[#2B2A26] transition hover:brightness-105"
           >
