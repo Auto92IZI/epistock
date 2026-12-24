@@ -11,7 +11,7 @@ export default async function Accueil() {
   return (
     <main>
       {!dejaVu && <IntroVideo />}
-      {dejaVu && <PromoFetesPopup />}
+      <PromoFetesPopup />
       <section
         className="flex min-h-[78vh] items-center justify-center px-6 py-16 text-center text-white"
         style={{ backgroundImage: "linear-gradient(rgba(30,28,20,.45),rgba(30,28,20,.65)), url(/images/accueil.jpg), linear-gradient(135deg,#4F5D2A,#B7791F 55%,#6E1B38)", backgroundSize: "cover", backgroundPosition: "center" }}
