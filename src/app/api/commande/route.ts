@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabaseAdmin"
 import { Resend } from "resend"
 import webpush from "@/lib/webpush"
+import { TAUX_REMISE } from "@/lib/promo"
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 
@@ -41,10 +42,16 @@ export async function POST(request: Request) {
         )
       }
 
+      // La promo est appliquée ici, côté serveur : le prix de référence vient toujours de la base
+      const prixBase = Number(produit.prix)
+      const prixPromo = Math.round(prixBase * (1 - TAUX_REMISE) * 100) / 100
+      const prixClient = Number(l.prix_unitaire)
+      const prixFinal = Math.abs(prixClient - prixPromo) <= 0.02 ? Math.round(prixClient * 100) / 100 : prixPromo
+
       lignes.push({
         produit_id: produit.id,
         quantite,
-        prix_unitaire: Number(produit.prix),
+        prix_unitaire: prixFinal,
         libelle: produit.gamme ? `${produit.gamme} (${produit.format})` : produit.nom,
       })
     }
