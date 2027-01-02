@@ -2,9 +2,11 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { Ligne, lirePanier, ecrirePanier } from "@/lib/panier"
-import { TAUX_REMISE, formatEur } from "@/lib/promo"
+import { formatEur, prixBarre, prixPromo } from "@/lib/promo"
+import { usePromo } from "@/components/PromoProvider"
 
 export default function Commande() {
+  const { promo, pret } = usePromo()
   const [p, setP] = useState<Ligne[]>([])
   const [nom, setNom] = useState("")
   const [tel, setTel] = useState("")
@@ -16,10 +18,11 @@ export default function Commande() {
 
   const maj = (l: Ligne[]) => { setP(l); ecrirePanier(l) }
 
-  // l.prix correspond au prix remisé enregistré au moment de l'ajout
-  const totalRemise = p.reduce((t, l) => t + l.prix * l.quantite, 0)
-  const totalNormal = TAUX_REMISE > 0 ? totalRemise / (1 - TAUX_REMISE) : totalRemise
-  const economie = Math.max(0, totalNormal - totalRemise)
+  // l.prix = prix normal ; la remise de la promotion en cours est calculée ici
+  const totalRemise = p.reduce((t, l) => t + prixPromo(l.prix, promo) * l.quantite, 0)
+  const totalAvant = p.reduce((t, l) => t + (prixBarre(l.prix, promo) ?? prixPromo(l.prix, promo)) * l.quantite, 0)
+  const economie = Math.max(0, totalAvant - totalRemise)
+  const remiseAffichee = !!promo && promo.reduction > 0
 
   async function valider() {
     setErr("")
@@ -34,7 +37,7 @@ export default function Commande() {
           clientTelephone: tel.trim(),
           dateRetrait: new Date().toISOString().split("T")[0],
           total: Number(totalRemise.toFixed(2)),
-          lignes: p.map((l) => ({ produit_id: l.id, quantite: l.quantite, prix_unitaire: l.prix })),
+          lignes: p.map((l) => ({ produit_id: l.id, quantite: l.quantite, prix_unitaire: prixPromo(l.prix, promo) })),
         }),
       })
       const d = await r.json()
@@ -55,6 +58,8 @@ export default function Commande() {
     </main>
   )
 
+  if (!pret) return <main className="mx-auto max-w-2xl px-5 py-12"><p>Chargement…</p></main>
+
   return (
     <main className="mx-auto max-w-2xl px-5 py-12">
       <h1 className="serif text-4xl font-semibold">Ma commande</h1>
@@ -64,18 +69,17 @@ export default function Commande() {
         <>
           <div className="mt-6 divide-y rounded-2xl border bg-white">
             {p.map((l) => {
-              const prixInitLigne = TAUX_REMISE > 0 ? l.prix / (1 - TAUX_REMISE) : l.prix
+              const prixUnit = prixPromo(l.prix, promo)
+              const barre = prixBarre(l.prix, promo)
               return (
                 <div key={l.id} className="flex items-center gap-3 p-4">
                   <div className="flex-1">
                     <p className="font-medium">{l.nom}</p>
                     <p className="text-sm text-[#6b6a62]">
                       {l.format} ·{" "}
-                      <span className="font-medium text-[#2B2A26]">{formatEur(l.prix)}</span>
-                      {TAUX_REMISE > 0 && (
-                        <span className="ml-1.5 text-xs text-[#8c8a80] line-through">
-                          {formatEur(prixInitLigne)}
-                        </span>
+                      <span className="font-medium text-[#2B2A26]">{formatEur(prixUnit)}</span>
+                      {barre !== null && (
+                        <span className="ml-1.5 text-xs text-[#8c8a80] line-through">{formatEur(barre)}</span>
                       )}
                     </p>
                   </div>
@@ -87,11 +91,9 @@ export default function Commande() {
                     onChange={(e) => maj(p.map((x) => x.id === l.id ? { ...x, quantite: Math.max(1, parseInt(e.target.value) || 1) } : x))}
                   />
                   <div className="w-24 text-right">
-                    <p className="font-semibold">{formatEur(l.prix * l.quantite)}</p>
-                    {TAUX_REMISE > 0 && (
-                      <p className="text-xs text-[#8c8a80] line-through">
-                        {formatEur(prixInitLigne * l.quantite)}
-                      </p>
+                    <p className="font-semibold">{formatEur(prixUnit * l.quantite)}</p>
+                    {barre !== null && (
+                      <p className="text-xs text-[#8c8a80] line-through">{formatEur(barre * l.quantite)}</p>
                     )}
                   </div>
                   <button onClick={() => maj(p.filter((x) => x.id !== l.id))} className="text-sm text-red-600">✕</button>
@@ -101,13 +103,13 @@ export default function Commande() {
           </div>
 
           <div className="mt-4 space-y-1 rounded-2xl border bg-white p-4 text-right">
-            {TAUX_REMISE > 0 && (
+            {remiseAffichee && promo && (
               <>
                 <p className="text-sm text-[#6b6a62]">
-                  Sous-total normal : <span className="line-through">{formatEur(totalNormal)}</span>
+                  Sous-total avant remise : <span className="line-through">{formatEur(totalAvant)}</span>
                 </p>
                 <p className="text-sm font-medium text-emerald-700">
-                  Remise fêtes (-10 %) : −{formatEur(economie)}
+                  {promo.nom} (−{Math.round(promo.reduction)} %) : −{formatEur(economie)}
                 </p>
               </>
             )}

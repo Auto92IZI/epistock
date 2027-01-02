@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabaseAdmin"
 import { Resend } from "resend"
 import webpush from "@/lib/webpush"
-import { TAUX_REMISE } from "@/lib/promo"
+import { promoActuelle } from "@/lib/promoServeur"
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 
@@ -29,6 +29,10 @@ export async function POST(request: Request) {
 
     if (erreurProduits) throw new Error(erreurProduits.message)
 
+    // Promotion en cours à cet instant (calendrier de l'admin) : le prix de référence vient toujours de la base
+    const promo = await promoActuelle()
+    const taux = (promo?.pourcentage ?? 0) / 100
+
     const lignes: { produit_id: number; quantite: number; prix_unitaire: number; libelle: string }[] = []
 
     for (const l of lignesRecues) {
@@ -42,9 +46,8 @@ export async function POST(request: Request) {
         )
       }
 
-      // La promo est appliquée ici, côté serveur : le prix de référence vient toujours de la base
       const prixBase = Number(produit.prix)
-      const prixPromo = Math.round(prixBase * (1 - TAUX_REMISE) * 100) / 100
+      const prixPromo = Math.round(prixBase * (1 - taux) * 100) / 100
       const prixClient = Number(l.prix_unitaire)
       const prixFinal = Math.abs(prixClient - prixPromo) <= 0.02 ? Math.round(prixClient * 100) / 100 : prixPromo
 
@@ -103,7 +106,7 @@ export async function POST(request: Request) {
 
 Numéro : #${commande.id}
 Client : ${clientNom}
-Téléphone : ${clientTelephone}
+Téléphone : ${clientTelephone}${promo ? `\nPromotion appliquée : ${promo.nom} (-${promo.pourcentage} %)` : ""}
 
 Produits commandés :
 ${detail}

@@ -4,7 +4,8 @@ import Link from "next/link"
 import { supabase } from "@/lib/supabase"
 import { ajouter } from "@/lib/panier"
 import { prixAuLitreOuKilo } from "@/lib/prixUnitaire"
-import { appliquerRemise, aUneRemise, formatEur } from "@/lib/promo"
+import { usePromo } from "@/components/PromoProvider"
+import { formatEur, prixBarre, prixPromo } from "@/lib/promo"
 
 type P = {
   id: number
@@ -31,6 +32,7 @@ export default function BoutiqueUnivers({
   titre?: string
   groupes?: Groupe[]
 }) {
+  const { promo, pret } = usePromo()
   const [produits, setProduits] = useState<P[]>([])
   const [choix, setChoix] = useState<Record<string, number>>({})
   const [qte, setQte] = useState<Record<string, number>>({})
@@ -50,7 +52,6 @@ export default function BoutiqueUnivers({
 
   const gammes = Array.from(new Set(produits.map((p) => p.gamme)))
 
-  // Regroupement par mot-clé (ex. « rouge » / « blanc ») ; ce qui ne correspond à rien reste affiché
   const blocs: { titre: string | null; gammes: string[] }[] = []
   if (groupes && groupes.length > 0) {
     const restantes = new Set(gammes)
@@ -71,7 +72,6 @@ export default function BoutiqueUnivers({
   function carte(g: string, groupee: boolean) {
     const TitreCarte = groupee ? "h4" : "h3"
 
-    // Formats mis en avant d'abord, puis les autres, chacun trié par prix
     const f = produits
       .filter((p) => p.gamme === g)
       .sort((a, b) => Number(!!b.mis_en_avant) - Number(!!a.mis_en_avant) || a.prix - b.prix)
@@ -83,10 +83,10 @@ export default function BoutiqueUnivers({
     const visibles = autresFormats.length > 0 && !deplie ? enAvant : f
 
     const q = qte[g] || 1
-    const prixInitial = Number(sel.prix)
-    const prixFinal = appliquerRemise(prixInitial)
-    const enPromo = aUneRemise()
-    const unitaire = prixAuLitreOuKilo(sel.format, prixFinal)
+    const base = Number(sel.prix)
+    const prixAff = prixPromo(base, promo)
+    const barre = prixBarre(base, promo)
+    const unitaire = prixAuLitreOuKilo(sel.format, prixAff)
     const photo = sel.image_url || f.find((p) => p.image_url)?.image_url || null
 
     return (
@@ -145,24 +145,16 @@ export default function BoutiqueUnivers({
             <p className="mt-3 text-xs font-medium" style={{ color: couleur }}>★ Notre sélection</p>
           )}
 
-          <div className="mt-3 flex flex-wrap items-baseline gap-2.5">
-            <span className="text-2xl font-semibold" style={{ color: couleur }}>
-              {formatEur(prixFinal)}
-            </span>
-            {enPromo && (
-              <>
-                <span className="text-base text-[#8c8a80] line-through">
-                  {formatEur(prixInitial)}
-                </span>
-                <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-700">
-                  -10 %
-                </span>
-              </>
+          <p className="mt-3 flex flex-wrap items-baseline gap-2">
+            <span className="text-2xl font-semibold" style={{ color: couleur }}>{formatEur(prixAff)}</span>
+            {barre !== null && <span className="text-sm text-[#8c8a80] line-through">{formatEur(barre)}</span>}
+            {barre !== null && promo && (
+              <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">−{Math.round(promo.reduction)} %</span>
             )}
-          </div>
+          </p>
 
           {(unitaire || sel.lien_comparaison) && (
-            <p className="mt-1 text-xs text-[#6b6a62]">
+            <p className="text-xs text-[#6b6a62]">
               {unitaire}
               {unitaire && sel.lien_comparaison && " · "}
               {sel.lien_comparaison && (
@@ -193,7 +185,7 @@ export default function BoutiqueUnivers({
             </div>
             <button
               onClick={() => {
-                ajouter({ id: sel.id, nom: g, format: sel.format, prix: prixFinal, quantite: q })
+                ajouter({ id: sel.id, nom: g, format: sel.format, prix: base, quantite: q })
                 setOk(g)
                 setTimeout(() => setOk(""), 1800)
               }}
@@ -213,20 +205,28 @@ export default function BoutiqueUnivers({
       <div className="mx-auto max-w-6xl">
         <h2 className="serif text-4xl font-semibold" style={{ color: couleur }}>{titre}</h2>
         <p className="mt-2 text-sm text-[#5b5a53]">Nous vous préviendrons dès que votre commande sera prête.</p>
-        {gammes.length === 0 && <p className="mt-8 text-[#5b5a53]">Les produits arrivent bientôt.</p>}
+        {promo && (
+          <p className="mt-3 inline-block rounded-full bg-red-50 px-4 py-1.5 text-sm font-semibold text-red-700">
+            🔥 {promo.nom}
+          </p>
+        )}
+        {!pret && <p className="mt-8 text-[#5b5a53]">Chargement…</p>}
+        {pret && gammes.length === 0 && <p className="mt-8 text-[#5b5a53]">Les produits arrivent bientôt.</p>}
 
-        <div className="mt-8 space-y-10">
-          {blocs.map((b, i) => (
-            <div key={i}>
-              {b.titre && (
-                <h3 className="serif mb-4 text-2xl font-semibold" style={{ color: couleur }}>{b.titre}</h3>
-              )}
-              <div className="grid gap-6 md:grid-cols-2">
-                {b.gammes.map((g) => carte(g, !!b.titre))}
+        {pret && (
+          <div className="mt-8 space-y-10">
+            {blocs.map((b, i) => (
+              <div key={i}>
+                {b.titre && (
+                  <h3 className="serif mb-4 text-2xl font-semibold" style={{ color: couleur }}>{b.titre}</h3>
+                )}
+                <div className="grid gap-6 md:grid-cols-2">
+                  {b.gammes.map((g) => carte(g, !!b.titre))}
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   )

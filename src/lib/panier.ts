@@ -1,5 +1,6 @@
+// prix = prix normal du catalogue (la remise est calculée à l'affichage et au paiement)
 export type Ligne = { id: number; nom: string; format: string; prix: number; quantite: number }
-const K = "panier"
+const K = "panier2"
 
 export function lirePanier(): Ligne[] {
   try { return JSON.parse(localStorage.getItem(K) || "[]") } catch { return [] }

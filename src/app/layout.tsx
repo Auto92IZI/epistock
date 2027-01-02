@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next"
 import { Cormorant_Garamond, Inter } from "next/font/google"
 import "./globals.css"
 import RegisterSW from "@/components/RegisterSW"
+import { PromoProvider } from "@/components/PromoProvider"
 import { Entete, Pied } from "@/components/Chrome"
 import { SITE } from "@/content/site"
 
@@ -28,10 +29,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="fr" className={`${serif.variable} ${sans.variable} antialiased`}>
       <body style={{ fontFamily: "var(--font-sans), system-ui, sans-serif" }}>
+        <PromoProvider>
         <RegisterSW />
         <Entete />
         {children}
         <Pied />
+        </PromoProvider>
       </body>
     </html>
   )
